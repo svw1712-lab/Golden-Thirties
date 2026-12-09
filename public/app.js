@@ -223,6 +223,26 @@
     return h("p", { class: "notice", text: "Für diesen Namen wurde schon auf einem anderen Gerät gespeichert. Ändern kannst du es dort – oder sag uns kurz Bescheid, dann machen wir das." });
   }
 
+  // Menü-Text: Zeilen mit • oder - werden Listenpunkte, die Zeile davor wird zur Überschrift
+  function renderMenuNote(text) {
+    const box = h("div", { class: "menu-note" });
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let list = null;
+    lines.forEach((line, i) => {
+      const bullet = /^[•\-–*]\s*/.test(line);
+      if (bullet) {
+        if (!list) { list = h("ul"); box.append(list); }
+        list.append(h("li", { text: line.replace(/^[•\-–*]\s*/, "") }));
+        return;
+      }
+      list = null;
+      const next = lines[i + 1] || "";
+      const isHeading = /^[•\-–*]/.test(next) && line.length < 40;
+      box.append(h(isHeading ? "h3" : "p", { text: line }));
+    });
+    return box;
+  }
+
   // ---------- Essensauswahl ----------
   function renderFood() {
     const c = state.config;
@@ -233,7 +253,8 @@
       return section;
     }
     if (c.foodIntro) section.append(h("p", { class: "pre", text: c.foodIntro }));
-    if (noMenu) section.append(h("p", { class: "notice", text: "Das Menü steht noch nicht fest. Sagt uns aber schon jetzt, worauf die Küche bei euch achten soll. Euer Gericht wählt ihr dann hier aus – wir sagen Bescheid, sobald es so weit ist." }));
+    if (c.menuNote) section.append(renderMenuNote(c.menuNote));
+    if (noMenu && !c.menuNote) section.append(h("p", { class: "notice", text: "Das Menü steht noch nicht fest. Sagt uns aber schon jetzt, worauf die Küche bei euch achten soll. Euer Gericht wählt ihr dann hier aus – wir sagen Bescheid, sobald es so weit ist." }));
     const deadline = parseDate(c.foodDeadline);
     if (deadline) section.append(h("p", { class: "muted", text: `Bitte bis ${fmtShort(deadline)}.` }));
 
@@ -257,9 +278,9 @@
       }
 
       const form = h("form", { novalidate: true });
-      if (!noMenu) form.append(h("p", { class: "step", text: "2. Was möchtest du essen?" }));
+      if (!noMenu) form.append(h("p", { class: "step", text: c.courses.length === 1 ? `2. Welcher ${c.courses[0].name} darf es sein?` : "2. Was möchtest du essen?" }));
       for (const course of c.courses) {
-        const fs = h("fieldset", {}, h("legend", { text: course.name }));
+        const fs = h("fieldset", {}, h("legend", { text: course.name, class: c.courses.length === 1 ? "sr-only" : null }));
         for (const o of course.options) {
           const checked = mine?.choices?.[course.id] === o.id;
           fs.append(h("label", { class: "choice" },
@@ -319,7 +340,7 @@
             h("div", { class: "notice ok" },
               h("p", {}, h("strong", { text: `Danke${/^Begleitung/.test(guest.name) ? "" : ", " + guest.name.split(" ")[0]}! ${noMenu ? "Deine Angaben sind" : "Deine Auswahl ist"} gespeichert.` })),
               summary ? h("p", { class: "pre small", text: summary }) : h("p", { class: "small", text: "Keine besonderen Wünsche – alles klar!" }),
-              h("p", { class: "small muted", text: noMenu ? "Sobald das Menü da ist, kannst du hier auf diesem Gerät dein Gericht ergänzen." : "Du kannst sie auf diesem Gerät jederzeit ändern, solange die Auswahl offen ist." })
+              h("p", { class: "small muted", text: noMenu ? (c.menuNote ? "Du kannst deine Angaben auf diesem Gerät jederzeit ändern." : "Sobald das Menü da ist, kannst du hier auf diesem Gerät dein Gericht ergänzen.") : "Du kannst sie auf diesem Gerät jederzeit ändern, solange die Auswahl offen ist." })
             ),
             again
           );

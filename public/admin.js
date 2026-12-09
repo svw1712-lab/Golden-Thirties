@@ -94,7 +94,7 @@
     const done = guests.filter(isDone);
     const open = guests.filter((g) => !isDone(g));
     const wrap = h("section", {},
-      noMenu ? h("p", { class: "notice", text: "Noch kein Menü eingetragen: Gäste können bisher nur Ernährung und Unverträglichkeiten angeben. Das Menü tragt ihr unter „Einstellungen“ → „Essen“ ein." }) : null,
+      noMenu ? h("p", { class: "notice", text: config.menuNote ? "Gäste geben nur Ernährung und Unverträglichkeiten an – den Hauptgang bestellen sie am Abend am Tisch. Das Menü zeigt ihr unter „Einstellungen“ → „Essen“ → „Menü“." : "Noch kein Menü eingetragen: Gäste können bisher nur Ernährung und Unverträglichkeiten angeben." }) : null,
       h("div", { class: "stats" },
         h("div", {}, h("strong", { text: guests.length }), "Gäste"),
         h("div", {}, h("strong", { text: done.length }), noMenu ? "haben Angaben gemacht" : "Essen gewählt"),
@@ -479,10 +479,11 @@
         field("stay", "Übernachtungsmöglichkeiten", "textarea", "(Hotels, Links, Sonderpreise …)")
       ),
       group("Statt Geschenken", null, field("giftNote", "Text", "textarea")),
-      group("Essen", "Gerichte könnt ihr jederzeit umbenennen. Wenn ihr ein Gericht entfernt, das schon jemand gewählt hat, steht bei dieser Person „entfernte Option“.",
+      group("Essen", "Das Menü wird Gästen als Übersicht gezeigt. Eine Auswahl per App braucht ihr nur, wenn ihr unten einen Gang hinzufügt – für euch ist das nicht nötig, weil der Hauptgang am Tisch bestellt wird.",
         check("foodOpen", "Essensauswahl ist offen"),
         check("allowFreeName", "Gäste dürfen ihren Namen selbst eintragen, wenn er fehlt"),
         field("foodIntro", "Einleitungstext", "textarea"),
+        field("menuNote", "Menü", "textarea", "(Zeilen mit • werden Listenpunkte, die Zeile davor die Überschrift)"),
         field("foodDeadline", "Wählen bis", "date", "(optional)"),
         courseArea,
         h("label", { for: "s-dietOptions" }, "Ankreuzfelder für Ernährung ", h("span", { class: "hint", text: "(mit Komma getrennt)" })),

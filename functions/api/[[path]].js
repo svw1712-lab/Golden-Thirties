@@ -22,7 +22,7 @@ const DEFAULT_CONFIG = {
   schedule: [],      // [{ time, what }]
   giftNote:
     "Wir wünschen uns Erinnerungen: Es gibt eine Fotobox, die direkt druckt, und zwei Fotobücher, in die ihr eure Bilder einkleben und ein paar Zeilen dazuschreiben könnt.",
-  foodIntro: "Damit die Küche gut planen kann, sagt uns hier, was ihr essen möchtet und worauf wir achten sollen.",
+  foodIntro: "Hier seht ihr schon mal, was es gibt. Sagt uns bitte, worauf die Küche bei euch achten soll – das ist für alle wichtig, weil Vorspeise und Dessert geteilt werden.",
   foodDeadline: "",  // JJJJ-MM-TT
   foodOpen: true,
   allowFreeName: true,
@@ -38,7 +38,8 @@ const DEFAULT_CONFIG = {
     { id: "q6", text: "Wer schläft heute zuerst ein?" },
   ],
   dietOptions: ["vegetarisch", "vegan", "glutenfrei", "laktosefrei", "Nussallergie", "kein Schweinefleisch"],
-  courses: [],
+  menuNote: "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch – nehmt euch einfach, worauf ihr Lust habt. Den Hauptgang bestellt ihr am Abend direkt am Tisch.\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nHauptgang\n• Hokkaido vom Grill · Kartoffel-Mousseline · Haselnüsse (vegetarisch)\n• Orecchiette · Fruits de Mer\n• Steak Frites · Sauce Béarnaise\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz",
+  courses: [], // Hauptgang wird am Tisch bestellt
 };
 
 // Gästeliste, die beim allerersten Start einmalig angelegt wird (danach über /admin pflegen)
@@ -84,6 +85,11 @@ const INITIAL_GUESTS = [
 const RENAME_V2 = [["Ulrike", "Ulli"], ["Ulrike Wohlenberg", "Ulli"], ["Nikolaus", "Niko"], ["Nikolaus Wohlenberg", "Niko"]];
 
 const RENAME_V1 = [["Moritz Graf von Saurma", "Moritz S."], ["Atieno Wolters", "Atieno"], ["Tom Heldt", "Tom"], ["Imani Wolters", "Imani"], ["Jonathan Hauff", "Jonathan"], ["Ole Lijun Zhu", "Ole"], ["Hagen Hoffmann", "Hagen"], ["Moritz Heilig", "Moritz H."], ["Begleitung von Moritz Heilig", "Begleitung von Moritz H."], ["Louis Golze", "Louis"], ["Jannik Lahn", "Jannik"], ["Vivien Gschwind", "Vivien"], ["Martin Kruppa", "Martin"], ["Chris Nagel", "Chris"], ["Begleitung von Chris Nagel", "Begleitung von Chris"], ["Nils Frilling", "Nils"], ["Begleitung von Nils Frilling", "Begleitung von Nils"], ["Henry Kirste", "Henry"], ["Ferdinand Wohlenberg", "Ferdinand"], ["Isabella Immhoff", "Isabella"], ["Nikolaus Wohlenberg", "Niko"], ["Faye Bremer", "Faye"], ["Marlon Jouhoff", "Marlon"], ["Dorian Jouhoff", "Dorian"], ["Vanessa Werner", "Vanessa"], ["Paul (Begleitung von Vanessa Werner)", "Paul (Begleitung von Vanessa)"], ["Alina König", "Alina"], ["Tobi König", "Tobi"], ["Pauli Sya", "Pauli"], ["Sebi Sya", "Sebi"], ["Lukas Göschel", "Lukas"], ["Ulrike Wohlenberg", "Ulli"], ["Holger Wohlenberg", "Holger"], ["Lorenz Werther", "Lorenz"]];
+
+// Frühere Menü-Stände, damit sie automatisch ersetzt werden
+const MENU_V1_COURSES = [{"id": "haupt", "name": "Hauptgang", "options": [{"id": "hokkaido", "label": "Hokkaido vom Grill", "desc": "Kartoffel-Mousseline · Haselnüsse (vegetarisch)"}, {"id": "orecchiette", "label": "Orecchiette", "desc": "mit Fruits de Mer (Meeresfrüchte)"}, {"id": "steak", "label": "Steak Frites", "desc": "mit Sauce Béarnaise"}]}];
+const MENU_V1_NOTE = "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch:\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz\nNur beim Hauptgang wählt jede und jeder selbst.";
+const OLD_FOOD_INTRO = "Damit die Küche gut planen kann, sagt uns hier, was ihr essen möchtet und worauf wir achten sollen.";
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -166,6 +172,23 @@ async function ensureSchema(db) {
       db.prepare("UPDATE guests SET name = ? WHERE name = ? AND NOT EXISTS (SELECT 1 FROM guests WHERE name = ?)").bind(newName, oldName, newName)
     );
     stmts.push(db.prepare("INSERT OR IGNORE INTO config (key, value) VALUES ('renamed-v2', '1')"));
+    await db.batch(stmts);
+  }
+  // Menü-Stand v2: Hauptgang wird am Tisch bestellt, alles andere ist Info
+  const menuDone = await db.prepare("SELECT value FROM config WHERE key = 'menu-v2'").first();
+  if (!menuDone) {
+    const row = await db.prepare("SELECT value FROM config WHERE key = 'main'").first();
+    const stmts = [];
+    if (row) {
+      let stored = {};
+      try { stored = JSON.parse(row.value); } catch {}
+      const sameCourses = JSON.stringify(stored.courses || []) === JSON.stringify(MENU_V1_COURSES);
+      if (!Array.isArray(stored.courses) || stored.courses.length === 0 || sameCourses) stored.courses = [];
+      if (!stored.menuNote || stored.menuNote === MENU_V1_NOTE) stored.menuNote = DEFAULT_CONFIG.menuNote;
+      if (!stored.foodIntro || stored.foodIntro === OLD_FOOD_INTRO) stored.foodIntro = DEFAULT_CONFIG.foodIntro;
+      stmts.push(db.prepare("UPDATE config SET value = ? WHERE key = 'main'").bind(JSON.stringify(stored)));
+    }
+    stmts.push(db.prepare("INSERT OR IGNORE INTO config (key, value) VALUES ('menu-v2', '1')"));
     await db.batch(stmts);
   }
   schemaReady = true;
@@ -255,7 +278,7 @@ function sanitizeConfig(input) {
   const textFields = {
     title: 80, hosts: 120, date: 10, time: 20, endTime: 40, venueName: 120, address: 300, venueNote: 1000,
     parking: 1000, stay: 1500, contact: 400, dresscode: 200, giftNote: 1000, foodIntro: 600,
-    foodDeadline: 10, eveningNote: 600, flowNote: 1200,
+    foodDeadline: 10, eveningNote: 600, flowNote: 1200, menuNote: 2000,
   };
   for (const [k, max] of Object.entries(textFields)) if (k in input) c[k] = clean(input[k], max);
   for (const k of ["foodOpen", "allowFreeName", "eveningMode", "recapOpen"]) if (k in input) c[k] = !!input[k];
