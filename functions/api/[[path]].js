@@ -22,7 +22,7 @@ const DEFAULT_CONFIG = {
   schedule: [],      // [{ time, what }]
   giftNote:
     "Wir wünschen uns Erinnerungen: Es gibt eine Fotobox, die direkt druckt, und zwei Fotobücher, in die ihr eure Bilder einkleben und ein paar Zeilen dazuschreiben könnt.",
-  foodIntro: "Hier seht ihr schon mal, was es gibt. Sagt uns bitte, worauf die Küche bei euch achten soll – das ist für alle wichtig, weil Vorspeise und Dessert geteilt werden.",
+  foodIntro: "Wählt hier euren Hauptgang und sagt uns, worauf die Küche bei euch achten soll – das ist für alle wichtig, weil Vorspeise und Dessert geteilt werden.",
   foodDeadline: "",  // JJJJ-MM-TT
   foodOpen: true,
   allowFreeName: true,
@@ -38,8 +38,8 @@ const DEFAULT_CONFIG = {
     { id: "q6", text: "Wer schläft heute zuerst ein?" },
   ],
   dietOptions: ["vegetarisch", "vegan", "glutenfrei", "laktosefrei", "Nussallergie", "kein Schweinefleisch"],
-  menuNote: "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch – nehmt euch einfach, worauf ihr Lust habt. Den Hauptgang bestellt ihr am Abend direkt am Tisch.\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nHauptgang\n• Hokkaido vom Grill · Kartoffel-Mousseline · Haselnüsse (vegetarisch)\n• Orecchiette · Fruits de Mer\n• Steak Frites · Sauce Béarnaise\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz",
-  courses: [], // Hauptgang wird am Tisch bestellt
+  menuNote: "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch – nehmt euch einfach, worauf ihr Lust habt.\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz\nDen Hauptgang wählt ihr hier unten vorab aus.",
+  courses: [{"id": "haupt", "name": "Hauptgang", "options": [{"id": "hokkaido", "label": "Hokkaido vom Grill", "desc": "Kartoffel-Mousseline · Haselnüsse (vegetarisch)"}, {"id": "orecchiette", "label": "Orecchiette", "desc": "mit Fruits de Mer (Meeresfrüchte)"}, {"id": "steak", "label": "Steak Frites", "desc": "mit Sauce Béarnaise"}]}],
 };
 
 // Gästeliste, die beim allerersten Start einmalig angelegt wird (danach über /admin pflegen)
@@ -90,6 +90,9 @@ const RENAME_V1 = [["Moritz Graf von Saurma", "Moritz S."], ["Atieno Wolters", "
 const MENU_V1_COURSES = [{"id": "haupt", "name": "Hauptgang", "options": [{"id": "hokkaido", "label": "Hokkaido vom Grill", "desc": "Kartoffel-Mousseline · Haselnüsse (vegetarisch)"}, {"id": "orecchiette", "label": "Orecchiette", "desc": "mit Fruits de Mer (Meeresfrüchte)"}, {"id": "steak", "label": "Steak Frites", "desc": "mit Sauce Béarnaise"}]}];
 const MENU_V1_NOTE = "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch:\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz\nNur beim Hauptgang wählt jede und jeder selbst.";
 const OLD_FOOD_INTRO = "Damit die Küche gut planen kann, sagt uns hier, was ihr essen möchtet und worauf wir achten sollen.";
+
+const MENU_V2_NOTE = "Vorspeise und Dessert kommen für alle zum Teilen auf den Tisch – nehmt euch einfach, worauf ihr Lust habt. Den Hauptgang bestellt ihr am Abend direkt am Tisch.\nVorspeise\n• Gerösteter Blumenkohl · Tahini · Granatapfel · Korianderöl\n• Forelle · Buttermilch · Grüner Apfel · Gurke · Meerrettich\n• Kalbstatar · Olive · Brioche\nHauptgang\n• Hokkaido vom Grill · Kartoffel-Mousseline · Haselnüsse (vegetarisch)\n• Orecchiette · Fruits de Mer\n• Steak Frites · Sauce Béarnaise\nDessert\n• French Toast · Buttermilch\n• Schokolade · Olivenöl · Kaffee · Meersalz";
+const V2_FOOD_INTRO = "Hier seht ihr schon mal, was es gibt. Sagt uns bitte, worauf die Küche bei euch achten soll – das ist für alle wichtig, weil Vorspeise und Dessert geteilt werden.";
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -189,6 +192,22 @@ async function ensureSchema(db) {
       stmts.push(db.prepare("UPDATE config SET value = ? WHERE key = 'main'").bind(JSON.stringify(stored)));
     }
     stmts.push(db.prepare("INSERT OR IGNORE INTO config (key, value) VALUES ('menu-v2', '1')"));
+    await db.batch(stmts);
+  }
+  // Menü-Stand v3: Hauptgang wird doch vorab in der App gewählt
+  const menu3 = await db.prepare("SELECT value FROM config WHERE key = 'menu-v3'").first();
+  if (!menu3) {
+    const row = await db.prepare("SELECT value FROM config WHERE key = 'main'").first();
+    const stmts = [];
+    if (row) {
+      let stored = {};
+      try { stored = JSON.parse(row.value); } catch {}
+      if (!Array.isArray(stored.courses) || stored.courses.length === 0) stored.courses = DEFAULT_CONFIG.courses;
+      if (!stored.menuNote || stored.menuNote === MENU_V2_NOTE || stored.menuNote === MENU_V1_NOTE) stored.menuNote = DEFAULT_CONFIG.menuNote;
+      if (!stored.foodIntro || stored.foodIntro === V2_FOOD_INTRO || stored.foodIntro === OLD_FOOD_INTRO) stored.foodIntro = DEFAULT_CONFIG.foodIntro;
+      stmts.push(db.prepare("UPDATE config SET value = ? WHERE key = 'main'").bind(JSON.stringify(stored)));
+    }
+    stmts.push(db.prepare("INSERT OR IGNORE INTO config (key, value) VALUES ('menu-v3', '1')"));
     await db.batch(stmts);
   }
   schemaReady = true;

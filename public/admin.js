@@ -479,7 +479,7 @@
         field("stay", "Übernachtungsmöglichkeiten", "textarea", "(Hotels, Links, Sonderpreise …)")
       ),
       group("Statt Geschenken", null, field("giftNote", "Text", "textarea")),
-      group("Essen", "Das Menü wird Gästen als Übersicht gezeigt. Eine Auswahl per App braucht ihr nur, wenn ihr unten einen Gang hinzufügt – für euch ist das nicht nötig, weil der Hauptgang am Tisch bestellt wird.",
+      group("Essen", "Das Feld „Menü“ wird Gästen als Übersicht gezeigt. Gänge mit Gerichten darunter können Gäste in der App auswählen.",
         check("foodOpen", "Essensauswahl ist offen"),
         check("allowFreeName", "Gäste dürfen ihren Namen selbst eintragen, wenn er fehlt"),
         field("foodIntro", "Einleitungstext", "textarea"),
