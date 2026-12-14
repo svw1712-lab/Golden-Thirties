@@ -277,6 +277,16 @@ function validateChoices(config, choices) {
   return out;
 }
 
+// Für euch auf /admin: Gänge dürfen offen bleiben, nur gewählte Gerichte müssen existieren
+function partialChoices(config, choices) {
+  const out = {};
+  for (const course of config.courses) {
+    const pick = choices && choices[course.id];
+    if (pick && course.options.some((o) => o.id === pick)) out[course.id] = pick;
+  }
+  return out;
+}
+
 function cleanTags(config, tags) {
   if (!Array.isArray(tags)) return null;
   const ok = tags.filter((t) => config.dietOptions.includes(t));
@@ -612,7 +622,7 @@ async function route(request, env, parts) {
         await db.prepare("UPDATE guests SET choices = NULL, diet_tags = NULL, diet = NULL, note = NULL, updated_at = ? WHERE id = ?").bind(now(), guest.id).run();
       } else if (body.choices) {
         const config = await getConfig(db);
-        const choices = validateChoices(config, body.choices);
+        const choices = partialChoices(config, body.choices);
         await db
           .prepare("UPDATE guests SET choices = ?, diet_tags = ?, diet = ?, note = ?, updated_at = ? WHERE id = ?")
           .bind(JSON.stringify(choices), cleanTags(config, body.dietTags), clean(body.diet, 500), clean(body.note, 500), now(), guest.id)

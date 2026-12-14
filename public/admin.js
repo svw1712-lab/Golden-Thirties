@@ -49,7 +49,7 @@
   }
 
   function openDialog(title, ...content) {
-    dlg.replaceChildren(h("h2", { text: title }), ...content);
+    dlg.replaceChildren(h("h2", { text: title }), ...content.flat(Infinity).filter(Boolean));
     const close = h("button", { type: "button", class: "btn secondary" }, "Schließen");
     close.addEventListener("click", () => dlg.close());
     dlg.append(h("p", {}, close));
@@ -225,7 +225,8 @@
       config.courses.forEach((c, i) => { choices[c.id] = selects[i][1].value; });
       const anyChosen = Object.values(choices).some(Boolean);
       const body = { name: name.value };
-      if (anyChosen || !config.courses.length) Object.assign(body, { choices, dietTags: tagBoxes.filter((t) => t.box.checked).map((t) => t.box.value), diet: diet.value, note: note.value });
+      const anyDiet = tagBoxes.some((t) => t.box.checked) || diet.value.trim() || note.value.trim() || g.choices;
+      if (anyChosen || anyDiet || !config.courses.length) Object.assign(body, { choices, dietTags: tagBoxes.filter((t) => t.box.checked).map((t) => t.box.value), diet: diet.value, note: note.value });
       try {
         await api("guests/" + encodeURIComponent(g.id), { method: "PATCH", body });
         dlg.close(); await load(); render(); toast("Gespeichert");
