@@ -257,11 +257,8 @@ async function claim(db, guest, token) {
     await db.prepare("UPDATE guests SET token = ? WHERE id = ?").bind(t, guest.id).run();
     return t;
   }
-  if (token && token === guest.token) return token;
-  throw new HttpError(
-    403,
-    "Für diesen Namen wurde schon auf einem anderen Gerät gewählt. Ändern geht auf diesem Gerät – oder sag uns kurz Bescheid."
-  );
+  // Keine Gerätesperre mehr: jeder darf seine Angaben von jedem Gerät aus ändern
+  return guest.token;
 }
 
 function validateChoices(config, choices) {
@@ -469,8 +466,6 @@ async function route(request, env, parts) {
 
   if (a === "guests" && b && !c && method === "GET") {
     const guest = await getGuest(db, b);
-    const token = new URL(request.url).searchParams.get("token");
-    if (!guest.token || token !== guest.token) return json({ id: guest.id, name: guest.name, mine: false });
     return json({
       id: guest.id, name: guest.name, mine: true,
       choices: parseChoices(guest.choices), dietTags: parseChoices(guest.diet_tags) || [], diet: guest.diet || "", note: guest.note || "",

@@ -266,15 +266,14 @@
       formArea.replaceChildren();
       if (!gid) return;
       const guest = state.guests.find((g) => g.id === gid);
-      const token = getTokens()[gid];
-      if (guest.locked && !token) { formArea.append(lockedNotice()); return; }
+      const token = getTokens()[gid] || "";
 
       let mine = null;
-      if (token) {
-        formArea.append(h("p", { class: "muted", text: "Deine bisherige Auswahl wird geladen …" }));
+      {
+        formArea.append(h("p", { class: "muted", text: "Deine bisherigen Angaben werden geladen …" }));
         try { mine = await api(`guests/${encodeURIComponent(gid)}?token=${encodeURIComponent(token)}`); } catch {}
         formArea.replaceChildren();
-        if (mine && !mine.mine) mine = null;
+        if (mine && !mine.choices && !(mine.dietTags || []).length && !mine.diet && !mine.note) mine = null;
       }
 
       const form = h("form", { novalidate: true });
@@ -340,7 +339,7 @@
             h("div", { class: "notice ok" },
               h("p", {}, h("strong", { text: `Danke${/^Begleitung/.test(guest.name) ? "" : ", " + guest.name.split(" ")[0]}! ${noMenu ? "Deine Angaben sind" : "Deine Auswahl ist"} gespeichert.` })),
               summary ? h("p", { class: "pre small", text: summary }) : h("p", { class: "small", text: "Keine besonderen Wünsche – alles klar!" }),
-              h("p", { class: "small muted", text: noMenu ? (c.menuNote ? "Du kannst deine Angaben auf diesem Gerät jederzeit ändern." : "Sobald das Menü da ist, kannst du hier auf diesem Gerät dein Gericht ergänzen.") : "Du kannst sie auf diesem Gerät jederzeit ändern, solange die Auswahl offen ist." })
+              h("p", { class: "small muted", text: noMenu ? (c.menuNote ? "Du kannst deine Angaben jederzeit hier ändern – auch von einem anderen Handy aus." : "Sobald das Menü da ist, kannst du hier auf diesem Gerät dein Gericht ergänzen.") : "Du kannst sie jederzeit hier ändern, solange die Auswahl offen ist – auch von einem anderen Handy aus." })
             ),
             again
           );
